@@ -1,5 +1,5 @@
 [package]
-authors = ["Rafael Lemos <contact@flemosr.com"]
+authors = ["Rafael Lemos <contact@flemosr.com>"]
 name = "extauthz"
 version = "0.1.0"
 edition = "2021"
