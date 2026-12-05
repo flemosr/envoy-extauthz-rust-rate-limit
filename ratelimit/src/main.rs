@@ -25,12 +25,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let server_port = env::var("SERVER_PORT").expect("SERVER_PORT must be set");
     let addr = format!("0.0.0.0:{server_port}").parse()?;
-    let server = IpRateLimiter::new(redis);
+
+    let limiter = IpRateLimiter::new(redis);
 
     println!("RateLimitService listening on {addr}");
 
     Server::builder()
-        .add_service(RateLimitServiceServer::new(server))
+        .add_service(RateLimitServiceServer::new(limiter))
         .serve(addr)
         .await?;
 
