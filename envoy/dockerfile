@@ -1,4 +1,4 @@
-FROM envoyproxy/envoy:v1.32.1
+FROM envoyproxy/envoy:v1.40.2
 
 # Installing envsubst, used at the custom 'docker-entrypoint.sh'
 RUN apt-get update && apt-get install gettext-base
@@ -9,7 +9,10 @@ COPY ./docker-entrypoint.sh /
 
 RUN chmod +rx /docker-entrypoint.sh
 
-EXPOSE $ENVOY_SERVER_PORT $ENVOY_ADMIN_PORT
+ARG SERVER_PORT
+ARG ADMIN_PORT
+
+EXPOSE $SERVER_PORT $ADMIN_PORT
 
 # Already set on parent image, written here for clarity
 ENTRYPOINT ["/docker-entrypoint.sh"]

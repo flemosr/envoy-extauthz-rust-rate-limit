@@ -14,6 +14,8 @@ static_resources:
           "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
           stat_prefix: ingress_http
           codec_type: AUTO
+          # Envoy is the edge proxy here: use the peer IP, with no trusted XFF hops.
+          use_remote_address: true
           # Send access log to stdout.
           access_log:
           - name: envoy.access_loggers.file
@@ -28,14 +30,30 @@ static_resources:
               - header: 
                   key: "X-Forwarded-For"
                   value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
-                append: false
+                append_action: OVERWRITE_IF_EXISTS_OR_ADD
             virtual_hosts:
             - name: local_service
               domains: ["*"]
               routes:
               - match: { prefix: "/" }
-                route: { cluster: nginx-cluster }
+                route:
+                  cluster: nginx-cluster
+                  rate_limits:
+                  - actions:
+                    - remote_address: {}
           http_filters:
+          - name: envoy.filters.http.ratelimit
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.ratelimit.v3.RateLimit
+              domain: ingress
+              timeout: 0.5s
+              failure_mode_deny: true
+              status_on_error: { code: ServiceUnavailable }
+              rate_limit_service:
+                grpc_service:
+                  envoy_grpc:
+                    cluster_name: ratelimit-cluster
+                transport_api_version: V3
           - name: envoy.filters.http.ext_authz
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
@@ -61,6 +79,24 @@ static_resources:
               socket_address:
                 address: $NGINX_SERVER_ADDRESS
                 port_value: $NGINX_SERVER_PORT
+  - name: ratelimit-cluster
+    connect_timeout: 0.25s
+    type: strict_dns
+    lb_policy: round_robin
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        explicit_http_config:
+          http2_protocol_options: {}
+    load_assignment:
+      cluster_name: ratelimit-cluster
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: $RATE_LIMIT_SERVER_ADDRESS
+                port_value: $RATE_LIMIT_SERVER_PORT
   - name: ext-authz-cluster
     type: logical_dns
     typed_extension_protocol_options:
