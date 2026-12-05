@@ -1,4 +1,4 @@
-FROM rust:1.86.0-slim-bookworm AS builder
+FROM rust:1.100.1-slim-trixie AS builder
 
 WORKDIR /usr/src
 
@@ -27,11 +27,7 @@ RUN cargo build $BUILD_FLAG
 
 # Create runtime image
 
-FROM debian:bookworm-slim AS runtime
-
-# Should be overwritten by docker-compose.yaml
-
-ARG PACKAGE_NAME
+FROM debian:trixie-slim AS runtime
 
 ARG RELEASE_BUILD
 
@@ -39,13 +35,11 @@ ARG RELEASE_BUILD
 ENV TARGET_FOLDER=${RELEASE_BUILD:+release}
 ENV TARGET_FOLDER=${TARGET_FOLDER:-debug}
 
-COPY --from=builder /usr/src/app/target/$TARGET_FOLDER/$PACKAGE_NAME /usr/local/bin
+COPY --from=builder /usr/src/app/target/$TARGET_FOLDER/extauthz /usr/local/bin/extauthz
 
-# Should be overwritten by docker-compose.yaml
+# Provided by docker-compose.yaml
 ARG SERVER_PORT
 
 EXPOSE $SERVER_PORT
 
-ENV BIN_NAME=$PACKAGE_NAME
-
-CMD /usr/local/bin/${BIN_NAME}
+CMD ["/usr/local/bin/extauthz"]
