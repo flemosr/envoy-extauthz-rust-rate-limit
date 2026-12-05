@@ -1,7 +1,9 @@
-FROM nginx:1.27.3-bookworm
+FROM nginx:1.31.10-trixie
 
 COPY ./conf/nginx.conf /etc/nginx
 
 COPY ./templates /etc/nginx/templates
+
+ARG SERVER_PORT
 
 EXPOSE $SERVER_PORT
