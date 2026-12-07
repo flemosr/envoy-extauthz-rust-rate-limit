@@ -2,7 +2,7 @@ services:
 
   redis:
     image: redis:8.12.1-trixie
-    container_name: extauthz-rust.redis
+    container_name: extauthz-ratelimit.redis
     command:
       - --requirepass
       - "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
@@ -18,7 +18,7 @@ services:
         - SERVER_PORT=${RATE_LIMIT_PORT:?set RATE_LIMIT_PORT in .env}
         - RELEASE_BUILD=${RELEASE_BUILD:-}
     image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.ratelimit:latest
-    container_name: extauthz-rust.ratelimit
+    container_name: extauthz-ratelimit.ratelimit
     environment:
       - SERVER_PORT=${RATE_LIMIT_PORT:?set RATE_LIMIT_PORT in .env}
       - REDIS_PASSWORD=${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
@@ -36,7 +36,7 @@ services:
         - SERVER_PORT=${EXT_AUTHZ_PORT:?set EXT_AUTHZ_PORT in .env}
         - RELEASE_BUILD=${RELEASE_BUILD:-}
     image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.extauthz:latest
-    container_name: extauthz-rust.extauthz
+    container_name: extauthz-ratelimit.extauthz
     environment:
       - SERVER_PORT=${EXT_AUTHZ_PORT:?set EXT_AUTHZ_PORT in .env}
     networks:
@@ -48,7 +48,7 @@ services:
       args:
         - SERVER_PORT=${NGINX_SERVER_PORT:?set NGINX_SERVER_PORT in .env}
     image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.nginx:latest
-    container_name: extauthz-rust.nginx
+    container_name: extauthz-ratelimit.nginx
     environment:
       - SERVER_PORT=${NGINX_SERVER_PORT:?set NGINX_SERVER_PORT in .env}
       - SERVER_NAME=${NGINX_SERVER_NAME:?set NGINX_SERVER_NAME in .env}
@@ -62,7 +62,7 @@ services:
         - SERVER_PORT=${ENVOY_SERVER_PORT:?set ENVOY_SERVER_PORT in .env}
         - ADMIN_PORT=${ENVOY_ADMIN_PORT:?set ENVOY_ADMIN_PORT in .env}
     image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.envoy:latest
-    container_name: extauthz-rust.envoy
+    container_name: extauthz-ratelimit.envoy
     ports:
       - "${ENVOY_EXTERNAL_PORT:?set ENVOY_EXTERNAL_PORT in .env}:${ENVOY_SERVER_PORT:?set ENVOY_SERVER_PORT in .env}"
     environment:
