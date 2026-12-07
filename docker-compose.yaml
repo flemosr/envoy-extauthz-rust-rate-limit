@@ -3,41 +3,55 @@ services:
   redis:
     image: redis:7.4.1-bookworm
     container_name: extauthz-rust.redis
-    command: >
-      --requirepass ${REDIS_PASSWORD}
-      --port ${REDIS_PORT}
+    command:
+      - --requirepass
+      - "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+      - --port
+      - "${REDIS_PORT:?set REDIS_PORT in .env}"
     networks:
       - redis_net
+
+  ratelimit:
+    build:
+      context: ./ratelimit
+      args:
+        - SERVER_PORT=${RATE_LIMIT_PORT:?set RATE_LIMIT_PORT in .env}
+        - RELEASE_BUILD=${RELEASE_BUILD:-}
+    image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.ratelimit:latest
+    container_name: extauthz-rust.ratelimit
+    environment:
+      - SERVER_PORT=${RATE_LIMIT_PORT:?set RATE_LIMIT_PORT in .env}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      - REDIS_HOST=redis:${REDIS_PORT:?set REDIS_PORT in .env}
+    depends_on:
+      - redis
+    networks:
+      - redis_net
+      - ratelimit_net
 
   extauthz:
     build:
       context: ./extauthz
       args:
-        - PACKAGE_NAME=extauthz
-        - SERVER_PORT=${EXT_AUTHZ_PORT}
-        - RELEASE_BUILD=${RELEASE_BUILD}
-    image: ${DOCKER_REGISTRY}/extauthz-rust.extauthz:latest
+        - SERVER_PORT=${EXT_AUTHZ_PORT:?set EXT_AUTHZ_PORT in .env}
+        - RELEASE_BUILD=${RELEASE_BUILD:-}
+    image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.extauthz:latest
     container_name: extauthz-rust.extauthz
     environment:
-      - SERVER_PORT=${EXT_AUTHZ_PORT}
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_HOST=redis:${REDIS_PORT}
-    depends_on:
-      - redis
+      - SERVER_PORT=${EXT_AUTHZ_PORT:?set EXT_AUTHZ_PORT in .env}
     networks:
-      - redis_net
       - extauthz_net
 
   nginx:
     build:
       context: ./nginx
       args:
-        - SERVER_PORT=${NGINX_SERVER_PORT}
-    image: ${DOCKER_REGISTRY}/extauthz-rust.nginx:latest
+        - SERVER_PORT=${NGINX_SERVER_PORT:?set NGINX_SERVER_PORT in .env}
+    image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.nginx:latest
     container_name: extauthz-rust.nginx
     environment:
-      - SERVER_PORT=${NGINX_SERVER_PORT}
-      - SERVER_NAME=${NGINX_SERVER_NAME}
+      - SERVER_PORT=${NGINX_SERVER_PORT:?set NGINX_SERVER_PORT in .env}
+      - SERVER_NAME=${NGINX_SERVER_NAME:?set NGINX_SERVER_NAME in .env}
     networks:
       - nginx_net
 
@@ -45,29 +59,36 @@ services:
     build:
       context: ./envoy
       args:
-        - SERVER_PORT=${ENVOY_SERVER_PORT}
-        - ADMIN_PORT=${ENVOY_ADMIN_PORT}
-    image: ${DOCKER_REGISTRY}/extauthz-rust.envoy:latest
+        - SERVER_PORT=${ENVOY_SERVER_PORT:?set ENVOY_SERVER_PORT in .env}
+        - ADMIN_PORT=${ENVOY_ADMIN_PORT:?set ENVOY_ADMIN_PORT in .env}
+    image: ${DOCKER_REGISTRY:?set DOCKER_REGISTRY in .env}/extauthz-rust.envoy:latest
     container_name: extauthz-rust.envoy
     ports:
-      - "${ENVOY_EXTERNAL_PORT}:${ENVOY_SERVER_PORT}"
+      - "${ENVOY_EXTERNAL_PORT:?set ENVOY_EXTERNAL_PORT in .env}:${ENVOY_SERVER_PORT:?set ENVOY_SERVER_PORT in .env}"
     environment:
-      - SERVER_PORT=${ENVOY_SERVER_PORT}
-      - ADMIN_PORT=${ENVOY_ADMIN_PORT}
-      - NGINX_SERVER_PORT=${NGINX_SERVER_PORT}
+      - SERVER_PORT=${ENVOY_SERVER_PORT:?set ENVOY_SERVER_PORT in .env}
+      - ADMIN_PORT=${ENVOY_ADMIN_PORT:?set ENVOY_ADMIN_PORT in .env}
+      - NGINX_SERVER_PORT=${NGINX_SERVER_PORT:?set NGINX_SERVER_PORT in .env}
       - NGINX_SERVER_ADDRESS=nginx
-      - EXT_AUTHZ_SERVER_PORT=${EXT_AUTHZ_PORT}
+      - EXT_AUTHZ_SERVER_PORT=${EXT_AUTHZ_PORT:?set EXT_AUTHZ_PORT in .env}
       - EXT_AUTHZ_SERVER_ADDRESS=extauthz
+      - RATE_LIMIT_SERVER_PORT=${RATE_LIMIT_PORT:?set RATE_LIMIT_PORT in .env}
+      - RATE_LIMIT_SERVER_ADDRESS=ratelimit
     depends_on:
+      - ratelimit
       - extauthz
       - nginx
     networks:
+      - ratelimit_net
       - extauthz_net
       - nginx_net
       - internet
 
 networks:
   redis_net:
+    driver: bridge
+    internal: true
+  ratelimit_net:
     driver: bridge
     internal: true
   extauthz_net:
