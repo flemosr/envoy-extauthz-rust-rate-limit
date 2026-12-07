@@ -13,43 +13,50 @@ networks to `extauthz`  and `ratelimit` services, and to a `nginx` service that 
 Envoy is configured to check the rate limit before authorization. Once a request is admitted,
 retries from the same peer IP get HTTP 429 for three seconds without reaching `extauthz` or Nginx.
 
+<details>
+<summary>Request Flow Diagram</summary>
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant E as Envoy
+    participant R as ratelimit
+    participant D as Redis
+    participant A as extauthz
+    participant N as Nginx
+
+    C->>E: HTTP request
+    E->>R: ShouldRateLimit (gRPC, remote_address)
+    R->>D: Set a 3-second cooldown for this IP if absent
+    D-->>R: Key created or already present
+    alt Cooldown already active
+        R-->>E: OVER_LIMIT
+        E-->>C: 429 TOO_MANY_REQUESTS
+    else New cooldown started
+        R-->>E: OK
+        E->>A: Check (gRPC)
+        alt Missing or invalid token
+            A-->>E: Deny
+            E-->>C: 403 FORBIDDEN
+        else Valid token
+            A-->>E: Allow with header and query updates
+            E->>N: Forward HTTP request
+            N-->>E: 200 OK
+            E-->>C: 200 OK
+        end
+    end
+```
+
+</details>
+
 ## Run the Example
 
 To run the example, install [Docker with Compose](https://docs.docker.com/get-docker/). Run the
 following commands from the repository root.
 
-### Setup Expected Environment Variables
+### Set Up the Environment Variables
 
-The [`.env.template`](.env.template) file contains the example settings:
-
-```env
-DOCKER_REGISTRY=playground.local
-
-# Optional: omit or leave empty for debug; any nonempty value builds both Rust services in release mode
-RELEASE_BUILD=""
-
-REDIS_PASSWORD=password
-
-REDIS_PORT=8080
-
-RATE_LIMIT_PORT=50052
-
-EXT_AUTHZ_PORT=50051
-
-NGINX_SERVER_PORT=8080
-
-NGINX_SERVER_NAME=localhost
-
-ENVOY_SERVER_PORT=10000
-
-ENVOY_ADMIN_PORT=9901
-
-# Port on localhost where the requests should be directed to
-ENVOY_EXTERNAL_PORT=3000
-
-```
-
-Create a `.env` file in the repo directory with the values above.
+Copy [`.env.template`](.env.template) to `.env` to use the example settings with Docker Compose:
 
 ```console
 $ cp .env.template .env
