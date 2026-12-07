@@ -1,7 +1,7 @@
 services:
 
   redis:
-    image: redis:7.4.1-bookworm
+    image: redis:8.12.1-trixie
     container_name: extauthz-rust.redis
     command:
       - --requirepass
