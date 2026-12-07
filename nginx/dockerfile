@@ -1,6 +1,6 @@
 FROM nginx:1.31.10-trixie
 
-COPY ./conf/nginx.conf /etc/nginx
+COPY ./conf/ /etc/nginx/
 
 COPY ./templates /etc/nginx/templates
 
